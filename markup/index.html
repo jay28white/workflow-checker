@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PID-001 markup - pipeline design review</title>
+<style>
+  :root { --ink:#1f2328; --muted:#5f6670; --line:#d0d5dc; --bg:#ffffff; --panel:#f6f7f9; --pass:#2e7d32; --fail:#c62828; --open:#b26a00; --pin:#1565c0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { padding:14px 18px 0; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0 0 4px; font-weight:600; }
+  header p { margin:0 0 10px; color:var(--muted); font-size:13px; }
+  .tabs { display:flex; gap:4px; }
+  .tabs button { font:inherit; font-size:13px; padding:7px 14px; border:1px solid var(--line); border-bottom:none; border-radius:6px 6px 0 0; background:var(--panel); cursor:pointer; color:var(--muted); }
+  .tabs button.on { background:#fff; color:var(--ink); font-weight:600; }
+  .view { display:none; }
+  .view.on { display:block; }
+  .wrap { display:grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.8fr); gap:16px; padding:16px 18px; align-items:start; }
+  @media (max-width: 1200px) { .wrap { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } .pad { grid-column: 1 / -1; } }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  .plan { position:relative; border:1px solid var(--line); background:#fff; }
+  .plan img { display:block; width:100%; height:auto; }
+  .plan.dropping { cursor:crosshair; }
+  .mk { position:absolute; transform: translate(-50%, -50%); font-size:11px; font-weight:600; background:#fff; border:2px solid var(--open); color:var(--ink); border-radius:12px; padding:1px 6px; cursor:pointer; white-space:nowrap; }
+  .mk.pipe { border-style:dashed; font-weight:500; padding:0 4px; font-size:10px; }
+  .mk.s-pass { border-color:var(--pass); }
+  .mk.s-fail { border-color:var(--fail); }
+  .mk.hl { background:#fff3c4; }
+  .pin { position:absolute; transform: translate(-50%, -100%); width:22px; height:22px; border-radius:50% 50% 50% 0; rotate:-45deg; background:var(--pin); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 0 0 2px #fff; }
+  .pin span { rotate:45deg; }
+  .pin.hl { background:#0d47a1; outline:2px solid #ffd54f; }
+  .register { overflow:auto; max-height:820px; border:1px solid var(--line); border-radius:6px; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { position:sticky; top:0; background:var(--panel); font-weight:600; z-index:1; }
+  tr.hl td { background:#fff3c4; }
+  select, textarea, input { font:inherit; font-size:12px; width:100%; border:1px solid var(--line); border-radius:4px; padding:4px; background:#fff; color:var(--ink); }
+  textarea { min-height:34px; resize:vertical; }
+  .tag { font-weight:600; white-space:nowrap; }
+  .muted { color:var(--muted); }
+  .flag { color:var(--fail); font-weight:600; }
+  .legend { margin:8px 0 0; color:var(--muted); font-size:12px; }
+  .summary { margin:10px 0 0; font-size:13px; }
+  .pad { border:1px solid var(--line); border-radius:6px; background:#fffdf5; display:flex; flex-direction:column; gap:10px; padding:12px; max-height:900px; overflow:auto; }
+  .pad h2 { font-size:14px; margin:0; font-weight:600; }
+  .pad .hint { margin:0; color:var(--muted); font-size:12px; }
+  .pad textarea.free { min-height:200px; font-size:13px; line-height:1.5; background:#fff; }
+  .pad button { font:inherit; font-size:12px; padding:5px 10px; border:1px solid var(--line); border-radius:4px; background:#fff; cursor:pointer; justify-self:start; }
+  .pad button.on { background:var(--pin); color:#fff; border-color:var(--pin); }
+  .pad button:hover { background:var(--panel); }
+  .cards { display:flex; flex-direction:column; gap:8px; }
+  .card { background:#fff; border:1px solid var(--line); border-left:3px solid var(--pin); border-radius:0 4px 4px 0; padding:8px; font-size:12px; }
+  .card.hl { outline:2px solid #ffd54f; }
+  .card .head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; cursor:pointer; }
+  .card .head .who { color:var(--muted); font-size:11px; }
+  .card .head .tg { font-weight:600; }
+  .card select { width:auto; max-width:60%; }
+  .card .del { font-size:11px; color:var(--fail); border:none; background:none; cursor:pointer; padding:0; }
+  footer { padding:0 18px 18px; color:var(--muted); font-size:12px; }
+  .wf { padding:16px 18px; }
+  .wf svg { width:100%; height:auto; max-width:900px; display:block; margin:0 auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PID-001 Rev A markup: West Angelas supply water transfer</h1>
+  <p>Drawing: Test Model, PID-001 Rev A, DRAFT - NOT FOR CONSTRUCTION. Fluid: supply water (fresh), 38 °C. Design ambient 0 to 50 °C.</p>
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="markup" role="tab">P&amp;ID markup</button>
+    <button type="button" data-tab="workflow" role="tab">Workflow diagram</button>
+  </div>
+</header>
+
+<section class="view on" id="view-markup">
+<div class="wrap">
+  <div>
+    <div class="plan" id="plan">
+      <img src="pid_drawing.png" alt="PID-001 piping and instrumentation diagram, Rev A">
+    </div>
+    <p class="legend">Solid border: equipment or valve. Dashed border: pipe line ID. Border colour: amber = open, green = pass, red = fail. Blue pins are comments.</p>
+    <p class="summary" id="summary"></p>
+  </div>
+
+  <div class="register">
+    <table>
+      <thead>
+        <tr><th>Tag</th><th>Item and spec (from drawing)</th><th>Design checks</th><th>Status</th><th>Notes</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <aside class="pad" aria-label="Comments and notepad">
+    <h2>Comments on the drawing</h2>
+    <p class="hint">Turn on drop mode, then click the drawing where the comment belongs. The nearest item is linked automatically; you can change it.</p>
+    <button type="button" id="dropBtn">Drop comment pin: off</button>
+    <div class="cards" id="cards"></div>
+    <h2>Review notepad</h2>
+    <textarea class="free" id="freeNotes" placeholder="Walk-through notes, open questions, actions..."></textarea>
+  </aside>
+</div>
+</section>
+
+<section class="view" id="view-workflow">
+<div class="wf">
+<svg width="100%" viewBox="0 0 680 1070" role="img">
+<title>Pipeline design review workflow</title>
+<desc>Vertical flowchart: inputs (fluid, flow, material, connection, valves and pumps) are checked against the P&amp;ID, then nine design checks run in parallel, ending in a pass or fail decision with a loop back to the inputs on fail.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g class="c-gray">
+<rect x="110" y="24" width="260" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="240" y="45" text-anchor="middle" dominant-baseline="central">Receive P&amp;ID and basis</text>
+<text class="ts" x="240" y="64" text-anchor="middle" dominant-baseline="central">Confirm scope and standards</text>
+</g>
+<g class="c-purple">
+<rect x="110" y="104" width="260" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="240" y="125" text-anchor="middle" dominant-baseline="central">1. Fluid type</text>
+<text class="ts" x="240" y="144" text-anchor="middle" dominant-baseline="central">Potable, process, sewer, bore, sea</text>
+</g>
+<g class="c-purple">
+<rect x="110" y="184" width="260" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="240" y="205" text-anchor="middle" dominant-baseline="central">2. Flow type</text>
+<text class="ts" x="240" y="224" text-anchor="middle" dominant-baseline="central">Gravity, pressure or both</text>
+</g>
+<g class="c-purple">
+<rect x="110" y="264" width="260" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="240" y="285" text-anchor="middle" dominant-baseline="central">3. Pipe material</text>
+<text class="ts" x="240" y="304" text-anchor="middle" dominant-baseline="central">HDPE, PVC, CS, DI, MSCL, GRP</text>
+</g>
+<g class="c-purple">
+<rect x="110" y="344" width="260" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="240" y="365" text-anchor="middle" dominant-baseline="central">4. Connection type</text>
+<text class="ts" x="240" y="384" text-anchor="middle" dominant-baseline="central">Weld, flange, band, spigot-socket</text>
+</g>
+<g class="c-purple">
+<rect x="110" y="424" width="260" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="240" y="445" text-anchor="middle" dominant-baseline="central">5. Valves and pumps</text>
+<text class="ts" x="240" y="464" text-anchor="middle" dominant-baseline="central">Gate, air, scour, check, control</text>
+</g>
+<g class="c-gray">
+<polygon points="240,500 350,534 240,568 130,534" stroke-width="0.5"/>
+<text class="th" x="240" y="534" text-anchor="middle" dominant-baseline="central">P&amp;ID aligned?</text>
+</g>
+<g class="c-purple">
+<rect x="40" y="588" width="600" height="40" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="608" text-anchor="middle" dominant-baseline="central">7. Run nine design checks in parallel</text>
+</g>
+<g class="c-purple">
+<rect x="40" y="648" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="135" y="669" text-anchor="middle" dominant-baseline="central">Headloss</text>
+<text class="ts" x="135" y="688" text-anchor="middle" dominant-baseline="central">Friction loss equations</text>
+</g>
+<g class="c-purple">
+<rect x="245" y="648" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="669" text-anchor="middle" dominant-baseline="central">Pipe sizing</text>
+<text class="ts" x="340" y="688" text-anchor="middle" dominant-baseline="central">Velocity and pressure limits</text>
+</g>
+<g class="c-purple">
+<rect x="450" y="648" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="545" y="669" text-anchor="middle" dominant-baseline="central">Equipment sizing</text>
+<text class="ts" x="545" y="688" text-anchor="middle" dominant-baseline="central">Tanks, chambers, screens</text>
+</g>
+<g class="c-purple">
+<rect x="40" y="724" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="135" y="745" text-anchor="middle" dominant-baseline="central">Material derating</text>
+<text class="ts" x="135" y="764" text-anchor="middle" dominant-baseline="central">Temp and chemical factors</text>
+</g>
+<g class="c-purple">
+<rect x="245" y="724" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="745" text-anchor="middle" dominant-baseline="central">Buoyancy check</text>
+<text class="ts" x="340" y="764" text-anchor="middle" dominant-baseline="central">Uplift vs cover and weight</text>
+</g>
+<g class="c-purple">
+<rect x="450" y="724" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="545" y="745" text-anchor="middle" dominant-baseline="central">Differential settlement</text>
+<text class="ts" x="545" y="764" text-anchor="middle" dominant-baseline="central">Joint deflection limits</text>
+</g>
+<g class="c-purple">
+<rect x="40" y="800" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="135" y="821" text-anchor="middle" dominant-baseline="central">Pump selection</text>
+<text class="ts" x="135" y="840" text-anchor="middle" dominant-baseline="central">Duty point and NPSH</text>
+</g>
+<g class="c-purple">
+<rect x="245" y="800" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="821" text-anchor="middle" dominant-baseline="central">HDD pull forces</text>
+<text class="ts" x="340" y="840" text-anchor="middle" dominant-baseline="central">Pull force and bend radius</text>
+</g>
+<g class="c-purple">
+<rect x="450" y="800" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="545" y="821" text-anchor="middle" dominant-baseline="central">Zone of influence</text>
+<text class="ts" x="545" y="840" text-anchor="middle" dominant-baseline="central">Clearance to other services</text>
+</g>
+<g class="c-gray">
+<polygon points="340,876 450,912 340,948 230,912" stroke-width="0.5"/>
+<text class="th" x="340" y="912" text-anchor="middle" dominant-baseline="central">All checks pass?</text>
+</g>
+<g class="c-green">
+<rect x="210" y="968" width="260" height="44" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="990" text-anchor="middle" dominant-baseline="central">Pass: issue for review</text>
+</g>
+<g class="c-red">
+<rect x="480" y="884" width="160" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="560" y="904" text-anchor="middle" dominant-baseline="central">Fail: revise</text>
+<text class="ts" x="560" y="924" text-anchor="middle" dominant-baseline="central">Return to steps 1-5</text>
+</g>
+<g class="box">
+<rect x="410" y="24" width="230" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="525" y="45" text-anchor="middle" dominant-baseline="central">WSA 02, WSA 03</text>
+<text class="ts" x="525" y="64" text-anchor="middle" dominant-baseline="central">Water Corp and RTIO standards</text>
+</g>
+<g class="box">
+<rect x="410" y="104" width="230" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="525" y="125" text-anchor="middle" dominant-baseline="central">Fluid compatibility</text>
+<text class="ts" x="525" y="144" text-anchor="middle" dominant-baseline="central">Check against material spec</text>
+</g>
+<g class="box">
+<rect x="410" y="184" width="230" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="525" y="205" text-anchor="middle" dominant-baseline="central">Hydraulic basis</text>
+<text class="ts" x="525" y="224" text-anchor="middle" dominant-baseline="central">Gravity grade line check</text>
+</g>
+<g class="box">
+<rect x="410" y="264" width="230" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="525" y="285" text-anchor="middle" dominant-baseline="central">AS/NZS 4130, 1477, 2280</text>
+<text class="ts" x="525" y="304" text-anchor="middle" dominant-baseline="central">PE, PVC and DI product standards</text>
+</g>
+<g class="box">
+<rect x="410" y="344" width="230" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="525" y="365" text-anchor="middle" dominant-baseline="central">Joint and restraint</text>
+<text class="ts" x="525" y="384" text-anchor="middle" dominant-baseline="central">Confirm with WSA 03 and RTIO</text>
+</g>
+<g class="box">
+<rect x="410" y="424" width="230" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="525" y="445" text-anchor="middle" dominant-baseline="central">Duty and selection</text>
+<text class="ts" x="525" y="464" text-anchor="middle" dominant-baseline="central">Check against data sheets</text>
+</g>
+<line x1="240" y1="80" x2="240" y2="104" class="arr" marker-end="url(#arrow)"/>
+<line x1="240" y1="160" x2="240" y2="184" class="arr" marker-end="url(#arrow)"/>
+<line x1="240" y1="240" x2="240" y2="264" class="arr" marker-end="url(#arrow)"/>
+<line x1="240" y1="320" x2="240" y2="344" class="arr" marker-end="url(#arrow)"/>
+<line x1="240" y1="400" x2="240" y2="424" class="arr" marker-end="url(#arrow)"/>
+<line x1="240" y1="480" x2="240" y2="500" class="arr" marker-end="url(#arrow)"/>
+<line x1="240" y1="568" x2="240" y2="588" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="252" y="582">Yes</text>
+<path d="M130 534 H90 V452 H108" fill="none" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="100" y="526">No</text>
+<line x1="340" y1="628" x2="340" y2="648" class="arr" marker-end="url(#arrow)"/>
+<line x1="340" y1="856" x2="340" y2="876" class="arr" marker-end="url(#arrow)"/>
+<line x1="340" y1="948" x2="340" y2="968" class="arr" marker-end="url(#arrow)"/>
+<line x1="450" y1="912" x2="480" y2="912" class="arr" marker-end="url(#arrow)"/>
+<line x1="370" y1="52" x2="410" y2="52" class="leader"/>
+<line x1="370" y1="132" x2="410" y2="132" class="leader"/>
+<line x1="370" y1="212" x2="410" y2="212" class="leader"/>
+<line x1="370" y1="292" x2="410" y2="292" class="leader"/>
+<line x1="370" y1="372" x2="410" y2="372" class="leader"/>
+<line x1="370" y1="452" x2="410" y2="452" class="leader"/>
+<text class="ts" x="340" y="1040" text-anchor="middle" dominant-baseline="central">Purple: design step. Gray: decision or reference. Green: pass. Red: fail.</text>
+</svg>
+</div>
+</section>
+
+<footer>Statuses, comments and notes are held in this page only, so they reset on reload. Copy anything you need to keep before closing.</footer>
+
+<script>
+var items = [
+  {id:"TK-101", x:120, y:135, kind:"eq", spec:"Tank, 2000 kL, concrete", checks:"Equipment sizing; Zone of influence", flag:""},
+  {id:"L-001", x:200, y:127, kind:"pipe", spec:"DN250", checks:"Headloss; Pipe sizing; Buoyancy if buried", flag:""},
+  {id:"IV-101", x:380, y:240, kind:"eq", spec:"DN250 butterfly valve, ductile iron epoxy, PN16", checks:"Headloss; Material derating", flag:""},
+  {id:"L-002", x:440, y:232, kind:"pipe", spec:"DN250", checks:"Headloss; Pipe sizing", flag:""},
+  {id:"P-101", x:508, y:240, kind:"eq", spec:"Transfer pump, Q 107.3 L/s, H 31.7 m, electric VSD, Grundfos, ductile iron epoxy", checks:"Pump selection; NPSH; Headloss", flag:"Orange dot on drawing (open review finding)"},
+  {id:"L-003", x:575, y:232, kind:"pipe", spec:"DN250", checks:"Headloss; Pipe sizing", flag:""},
+  {id:"NRV-101", x:637, y:240, kind:"eq", spec:"DN250 swing check valve, ductile iron epoxy, PN16", checks:"Headloss", flag:""},
+  {id:"L-004", x:680, y:232, kind:"pipe", spec:"Line between NRV-101 and TE-104", checks:"Headloss", flag:""},
+  {id:"TE-104", x:735, y:248, kind:"eq", spec:"Tee, branch to PRV-101 (via L-016/L-017)", checks:"Headloss", flag:""},
+  {id:"L-016", x:731, y:226, kind:"pipe", spec:"Short run to PRV-101 branch", checks:"Headloss", flag:""},
+  {id:"L-017", x:705, y:180, kind:"pipe", spec:"DN160, branch to PRV-101", checks:"Headloss; Pipe sizing", flag:""},
+  {id:"PRV-101", x:711, y:105, kind:"eq", spec:"DN200 spring-loaded pressure relief valve, ductile iron epoxy, PN16", checks:"Material derating (pressure class); Headloss", flag:""},
+  {id:"IV-102", x:768, y:240, kind:"eq", spec:"DN250 butterfly valve, ductile iron epoxy, PN16", checks:"Headloss; Material derating", flag:""},
+  {id:"L-005", x:860, y:232, kind:"pipe", spec:"DN250 DICL PN16, above ground, 107 L/s", checks:"Headloss; Pipe sizing; Material derating", flag:""},
+  {id:"FT-101", x:961, y:240, kind:"eq", spec:"DN250 electromagnetic flowmeter", checks:"Headloss (meter loss)", flag:""},
+  {id:"L-006", x:1045, y:420, kind:"pipe", spec:"DN250 PE100 PN16, above ground, 107 L/s", checks:"Material derating (PE at 40 °C design); Headloss; Differential settlement", flag:""},
+  {id:"AV-101", x:1155, y:520, kind:"eq", spec:"DN100 double orifice kinetic air valve, ductile iron epoxy, PN16", checks:"Pipe sizing (air valve sizing); Material derating", flag:""},
+  {id:"L-007", x:1148, y:580, kind:"pipe", spec:"DN50 branch to AV-101", checks:"Headloss; Open data item: flow (L/s) needed", flag:"Open data item in app: flow not entered"},
+  {id:"TE-101", x:1155, y:635, kind:"eq", spec:"Tee, branch to AV-101", checks:"Headloss", flag:""},
+  {id:"L-008", x:1200, y:620, kind:"pipe", spec:"DN250", checks:"Headloss", flag:""},
+  {id:"TE-105", x:1243, y:635, kind:"eq", spec:"Tee on L-008", checks:"Headloss", flag:"Red dot on drawing (open review finding)"},
+  {id:"L-018", x:1295, y:620, kind:"pipe", spec:"DN250", checks:"Headloss", flag:""},
+  {id:"TE-102", x:1358, y:635, kind:"eq", spec:"Tee, branch to SV-101", checks:"Headloss", flag:""},
+  {id:"L-010", x:1340, y:680, kind:"pipe", spec:"DN160, branch to SV-101 (ID to confirm)", checks:"Headloss; Pipe sizing; Open data item in app", flag:"Open data item in app: L-009 or L-011 may be this line, confirm"},
+  {id:"SV-101", x:1348, y:715, kind:"eq", spec:"DN250 gate scour valve, ductile iron epoxy, PN16", checks:"Headloss; Zone of influence", flag:"Orange dot on drawing (open review finding)"},
+  {id:"L-009", x:1500, y:470, kind:"pipe", spec:"Right vertical, DN250 PE100 PN16, above ground (ID to confirm)", checks:"Material derating; Headloss", flag:"Open data item in app: flow not entered"},
+  {id:"L-012", x:1820, y:387, kind:"pipe", spec:"DN250 PE100 PN16, above ground, 107 L/s", checks:"Material derating (PE at 40 °C design); Headloss", flag:""},
+  {id:"AV-102", x:1673, y:350, kind:"eq", spec:"DN100 double orifice kinetic air valve, ductile iron epoxy, PN16", checks:"Pipe sizing (air valve sizing); Material derating", flag:""},
+  {id:"TE-103", x:1667, y:395, kind:"eq", spec:"Tee, branch to AV-102", checks:"Headloss", flag:""},
+  {id:"IV-103", x:1932, y:396, kind:"eq", spec:"DN250 butterfly valve, ductile iron epoxy, PN16", checks:"Headloss", flag:""},
+  {id:"L-013", x:1995, y:387, kind:"pipe", spec:"DN250", checks:"Headloss", flag:""},
+  {id:"CV-101", x:2061, y:396, kind:"eq", spec:"DN250 flow control valve, ductile iron epoxy, PN16", checks:"Headloss; Pipe sizing", flag:""},
+  {id:"L-014", x:2125, y:387, kind:"pipe", spec:"DN250", checks:"Headloss", flag:""},
+  {id:"IV-104", x:2191, y:396, kind:"eq", spec:"DN250 butterfly valve, ductile iron epoxy, PN16", checks:"Headloss", flag:""},
+  {id:"L-015", x:2250, y:387, kind:"pipe", spec:"DN250", checks:"Headloss", flag:""},
+  {id:"TK-102", x:2320, y:396, kind:"eq", spec:"Tank, 2000 kL, concrete", checks:"Equipment sizing; Zone of influence", flag:""}
+];
+items.forEach(function(it){ it.status = it.status || "Open"; });
+
+var PW = 2440, PH = 1190;
+var rowsEl = document.getElementById("rows");
+var plan = document.getElementById("plan");
+var cardsEl = document.getElementById("cards");
+var dropBtn = document.getElementById("dropBtn");
+var dropping = false;
+var pins = [];
+
+function statusClass(s){ return s === "Pass" ? "s-pass" : s === "Fail" ? "s-fail" : ""; }
+
+function markerClass(i){
+  var it = items[i];
+  return "mk " + (it.kind === "pipe" ? "pipe " : "") + statusClass(it.status);
+}
+
+function renderRows(){
+  rowsEl.innerHTML = "";
+  items.forEach(function(it, i){
+    var tr = document.createElement("tr");
+    tr.id = "row-" + i;
+    var opts = ["Open","Pass","Fail"].map(function(o){ return "<option" + (it.status === o ? " selected" : "") + ">" + o + "</option>"; }).join("");
+    tr.innerHTML =
+      "<td class='tag'>" + it.id + "</td>" +
+      "<td>" + it.spec + (it.flag ? "<br><span class='flag'>" + it.flag + "</span>" : "") + "</td>" +
+      "<td class='muted'>" + it.checks + "</td>" +
+      "<td><select data-i='" + i + "' class='st'>" + opts + "</select></td>" +
+      "<td><textarea data-i='" + i + "' class='nt'>" + (it.notes || "") + "</textarea></td>";
+    tr.addEventListener("click", function(){ highlight(i, false); });
+    rowsEl.appendChild(tr);
+  });
+}
+
+function renderMarkers(){
+  items.forEach(function(it, i){
+    var m = document.createElement("div");
+    m.className = markerClass(i);
+    m.id = "mk-" + i;
+    m.textContent = it.id;
+    m.style.left = (it.x / PW * 100) + "%";
+    m.style.top = (it.y / PH * 100) + "%";
+    m.addEventListener("click", function(e){ e.stopPropagation(); highlight(i, true); });
+    plan.appendChild(m);
+  });
+}
+
+rowsEl.addEventListener("change", function(e){
+  var i = e.target.getAttribute("data-i");
+  if (e.target.classList.contains("st")) {
+    items[i].status = e.target.value;
+    document.getElementById("mk-" + i).className = markerClass(i);
+  }
+  updateSummary();
+});
+rowsEl.addEventListener("input", function(e){
+  var i = e.target.getAttribute("data-i");
+  if (e.target.classList.contains("nt")) { items[i].notes = e.target.value; }
+});
+
+function highlight(i, scroll){
+  document.querySelectorAll(".hl").forEach(function(n){ n.classList.remove("hl"); });
+  var tr = document.getElementById("row-" + i);
+  var m = document.getElementById("mk-" + i);
+  tr.classList.add("hl"); m.classList.add("hl");
+  if (scroll) { tr.scrollIntoView({behavior:"smooth", block:"nearest"}); }
+  else { m.scrollIntoView({behavior:"smooth", block:"nearest"}); }
+}
+
+function updateSummary(){
+  var c = {Open:0, Pass:0, Fail:0};
+  items.forEach(function(it){ c[it.status || "Open"]++; });
+  document.getElementById("summary").textContent =
+    items.length + " items: " + c.Open + " open, " + c.Pass + " pass, " + c.Fail + " fail.";
+}
+
+function nearestItem(fx, fy){
+  var best = 0, bestD = Infinity;
+  items.forEach(function(it, i){
+    var dx = it.x / PW - fx, dy = it.y / PH - fy;
+    var d = dx*dx + dy*dy;
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return best;
+}
+
+function stamp(){
+  return new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+}
+
+dropBtn.addEventListener("click", function(){
+  dropping = !dropping;
+  dropBtn.textContent = "Drop comment pin: " + (dropping ? "on" : "off");
+  dropBtn.classList.toggle("on", dropping);
+  plan.classList.toggle("dropping", dropping);
+});
+
+plan.addEventListener("click", function(e){
+  if (!dropping) { return; }
+  if (e.target.classList.contains("mk") || e.target.classList.contains("pin") || e.target.closest(".pin")) { return; }
+  var img = plan.querySelector("img");
+  var r = img.getBoundingClientRect();
+  var fx = (e.clientX - r.left) / r.width;
+  var fy = (e.clientY - r.top) / r.height;
+  if (fx < 0 || fx > 1 || fy < 0 || fy > 1) { return; }
+  var p = {n: pins.length + 1, fx: fx, fy: fy, item: nearestItem(fx, fy), text: "", time: stamp()};
+  pins.push(p);
+  renderPins();
+  renderCards();
+  var card = document.getElementById("card-" + p.n);
+  if (card) { card.querySelector("textarea").focus(); }
+});
+
+function renderPins(){
+  plan.querySelectorAll(".pin").forEach(function(n){ n.remove(); });
+  pins.forEach(function(p){
+    var el = document.createElement("div");
+    el.className = "pin";
+    el.id = "pin-" + p.n;
+    el.style.left = (p.fx * 100) + "%";
+    el.style.top = (p.fy * 100) + "%";
+    el.innerHTML = "<span>" + p.n + "</span>";
+    el.addEventListener("click", function(e){ e.stopPropagation(); focusCard(p.n); });
+    plan.appendChild(el);
+  });
+}
+
+function focusCard(n){
+  document.querySelectorAll(".card.hl, .pin.hl").forEach(function(x){ x.classList.remove("hl"); });
+  var c = document.getElementById("card-" + n);
+  var pin = document.getElementById("pin-" + n);
+  if (c) { c.classList.add("hl"); c.scrollIntoView({behavior:"smooth", block:"nearest"}); }
+  if (pin) { pin.classList.add("hl"); }
+}
+
+function renderCards(){
+  cardsEl.innerHTML = "";
+  if (!pins.length) {
+    var empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No comment pins yet.";
+    cardsEl.appendChild(empty);
+    return;
+  }
+  pins.forEach(function(p){
+    var c = document.createElement("div");
+    c.className = "card";
+    c.id = "card-" + p.n;
+    var head = document.createElement("div");
+    head.className = "head";
+    var sel = "<select data-n='" + p.n + "' class='item'>" +
+      items.map(function(it, i){ return "<option value='" + i + "'" + (i === p.item ? " selected" : "") + ">" + it.id + "</option>"; }).join("") +
+      "</select>";
+    head.innerHTML = "<span><span class='tg'>#" + p.n + "</span> <span class='who'>" + p.time + "</span></span>" + sel +
+      "<button class='del' data-n='" + p.n + "' type='button'>Delete</button>";
+    head.addEventListener("click", function(e){ if (e.target.tagName !== "SELECT" && e.target.tagName !== "BUTTON") { focusCard(p.n); } });
+    var ta = document.createElement("textarea");
+    ta.placeholder = "Comment for this point on the drawing";
+    ta.value = p.text;
+    ta.addEventListener("input", function(){ p.text = ta.value; });
+    c.appendChild(head);
+    c.appendChild(ta);
+    cardsEl.appendChild(c);
+  });
+}
+
+cardsEl.addEventListener("change", function(e){
+  if (e.target.classList.contains("item")) {
+    var p = pins[Number(e.target.getAttribute("data-n")) - 1];
+    p.item = Number(e.target.value);
+  }
+});
+cardsEl.addEventListener("click", function(e){
+  if (e.target.classList.contains("del")) {
+    var n = Number(e.target.getAttribute("data-n"));
+    pins = pins.filter(function(p){ return p.n !== n; });
+    pins.forEach(function(p, k){ p.n = k + 1; });
+    renderPins();
+    renderCards();
+  }
+});
+
+document.querySelectorAll(".tabs button").forEach(function(b){
+  b.addEventListener("click", function(){
+    document.querySelectorAll(".tabs button").forEach(function(x){ x.classList.remove("on"); });
+    document.querySelectorAll(".view").forEach(function(v){ v.classList.remove("on"); });
+    b.classList.add("on");
+    document.getElementById("view-" + b.getAttribute("data-tab")).classList.add("on");
+  });
+});
+
+renderRows();
+renderMarkers();
+renderCards();
+updateSummary();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+Category,Options,Reference and notes,Selected
+Fluid type,"Potable water; process water; sewer; bore water; sea water",Check compatibility with the selected material,
+Flow type,"Gravity; pressure; both",Drives the hydraulic grade line check,
+Pipe material,"HDPE; PVC-U/O/M; CS; DI; MSCL; GRP","AS/NZS 4130 (PE), AS/NZS 1477 (PVC), AS 2280 (DI). Confirm MSCL and GRP against Water Corp specs",
+Connection type,"Welded; flanged; welding band; spigot-socket",Confirm joint and restraint details against WSA 03 and RTIO,
+Valve type,"Gate; air; scour; check; control; anti-surge",Confirm duty and sizing against data sheets,
+Pump type,"Submersible; inline; booster; vertical; centrifugal",Confirm duty point and NPSH against pump data,

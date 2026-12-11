@@ -1,0 +1,10 @@
+#,Design check,Inputs needed,Method and reference,Acceptance criteria (confirm limits),Result,Evidence and notes
+1,Headloss,"Flow, pipe ID, roughness, fluid properties, lengths, fittings",Colebrook-White for friction factor; Darcy-Weisbach for head loss,Total head loss within available head budget (gravity or pumped),Open,
+2,Pipe sizing,"Design flow, velocity limits, pressure rating",Velocity and pressure checks per WSA 03 / Water Corp and RTIO documents,Velocity and pressure within limits in the governing standard,Open,
+3,Equipment sizing,"Storage volume, residence time, surge and access needs",Sizing by duty per WSA and RTIO requirements,"Meets volume, residence and access requirements",Open,
+4,Material derating,"Max and min temperature, fluid chemistry, pressure class",Temperature and chemical derating per product standard and manufacturer data,Derated pressure class at or above design pressure including surge,Open,
+5,Buoyancy check,"Pipe OD, cover depth, groundwater level, backfill, unit weights","Uplift force against restraining weight of pipe, fluid and cover",Factor of safety against uplift meets the standard (confirm value),Open,
+6,Differential settlement,"Foundation conditions, joint type, pipe stiffness, settlement estimate",Joint deflection and bending strain analysis,Deflection and bending strain within manufacturer and standard limits,Open,
+7,Pump selection,"Duty flow and head, NPSH available, system curve",Pump curve intersection; NPSH margin check,"Operating point within pump curve, NPSH margin met",Open,
+8,HDD pull forces,"Pipe string weight, drilling fluid drag, bend radius, length",Pull force estimate; bend radius check against pipe minimum,"Pull force below allowable pull; bend radius at or above minimum",Open,
+9,Zone of influence,"Adjacent services, excavation depth, dewatering, structures",Clearance and separation distances per standard and asset owner,"Separations and zones meet standard and asset owner requirements",Open,
